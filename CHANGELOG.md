@@ -1,5 +1,10 @@
 ## unreleased
 
+* Add throttling-aware backoff to volume action polling in `waitAction`:
+  * Increase the default poll interval from 1s to 5s.
+  * On HTTP 429, honor `Retry-After` when present; otherwise use capped
+    exponential backoff with jitter.
+
 ## v4.22.0 - 2026.11.16
 
 * Attach volumes directly in `ControllerPublishVolume` instead of branching on
