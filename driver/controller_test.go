@@ -898,11 +898,49 @@ func (f *fakeStorageAction) Get(ctx context.Context, volumeID string, actionID i
 }
 
 func TestWaitAction(t *testing.T) {
+	fastParams := actionPollParams{
+		interval:    20 * time.Millisecond,
+		backoffBase: 20 * time.Millisecond,
+		backoffMax:  80 * time.Millisecond,
+	}
+
+	tooManyRequests := func() error {
+		return &godo.ErrorResponse{
+			Response: &http.Response{
+				Request: &http.Request{
+					Method: http.MethodGet,
+					URL:    &url.URL{Path: "/v2/volumes/volumeID/actions/42"},
+				},
+				StatusCode: http.StatusTooManyRequests,
+				Header:     make(http.Header),
+			},
+			Message: "too many requests",
+		}
+	}
+
+	tooManyRequestsWithRetryAfter := func(seconds int) error {
+		header := make(http.Header)
+		header.Set("Retry-After", strconv.Itoa(seconds))
+		return &godo.ErrorResponse{
+			Response: &http.Response{
+				Request: &http.Request{
+					Method: http.MethodGet,
+					URL:    &url.URL{Path: "/v2/volumes/volumeID/actions/42"},
+				},
+				StatusCode: http.StatusTooManyRequests,
+				Header:     header,
+			},
+			Message: "too many requests",
+		}
+	}
+
 	tests := []struct {
 		name               string
 		storageGetValsFunc func(invocation int) (*godo.Action, *godo.Response, error)
+		params             actionPollParams
 		timeout            time.Duration
 		wantErr            error
+		wantMinDuration    time.Duration
 	}{
 		{
 			name: "timeout",
@@ -911,7 +949,8 @@ func TestWaitAction(t *testing.T) {
 					Status: godo.ActionInProgress,
 				}, nil, nil
 			},
-			timeout: 2 * time.Second,
+			params:  fastParams,
+			timeout: 50 * time.Millisecond,
 			wantErr: wait.ErrWaitTimeout,
 		},
 		{
@@ -924,7 +963,8 @@ func TestWaitAction(t *testing.T) {
 					Status: actionStatusErrored,
 				}, &godo.Response{}, nil
 			},
-			timeout: 5 * time.Second,
+			params:  fastParams,
+			timeout: time.Second,
 			wantErr: errActionErrored,
 		},
 		{
@@ -943,8 +983,57 @@ func TestWaitAction(t *testing.T) {
 					}, &godo.Response{}, nil
 				}
 			},
-			timeout: 5 * time.Second, // We need three 1-second ticks for the fake storage action to complete.
+			params:  fastParams,
+			timeout: time.Second,
 			wantErr: nil,
+		},
+		{
+			name: "repeated 429s then recovery",
+			storageGetValsFunc: func(invocation int) (*godo.Action, *godo.Response, error) {
+				switch invocation {
+				case 0, 1, 2:
+					return nil, nil, tooManyRequests()
+				default:
+					return &godo.Action{
+						Status: godo.ActionCompleted,
+					}, &godo.Response{}, nil
+				}
+			},
+			params:  fastParams,
+			timeout: time.Second,
+			wantErr: nil,
+		},
+		{
+			name: "honors Retry-After on 429",
+			storageGetValsFunc: func(invocation int) (*godo.Action, *godo.Response, error) {
+				if invocation == 0 {
+					return nil, nil, tooManyRequestsWithRetryAfter(1)
+				}
+				return &godo.Action{
+					Status: godo.ActionCompleted,
+				}, &godo.Response{}, nil
+			},
+			params: actionPollParams{
+				interval:    20 * time.Millisecond,
+				backoffBase: 20 * time.Millisecond,
+				backoffMax:  80 * time.Millisecond,
+			},
+			timeout:         3 * time.Second,
+			wantErr:         nil,
+			wantMinDuration: time.Second,
+		},
+		{
+			name: "cancellation during 429 backoff",
+			storageGetValsFunc: func(int) (*godo.Action, *godo.Response, error) {
+				return nil, nil, tooManyRequestsWithRetryAfter(5)
+			},
+			params: actionPollParams{
+				interval:    20 * time.Millisecond,
+				backoffBase: 20 * time.Millisecond,
+				backoffMax:  80 * time.Millisecond,
+			},
+			timeout: 100 * time.Millisecond,
+			wantErr: wait.ErrWaitTimeout,
 		},
 	}
 
@@ -960,17 +1049,105 @@ func TestWaitAction(t *testing.T) {
 				log: logrus.New().WithField("test_enabled", true),
 			}
 
-			ctx, _ := context.WithTimeout(context.Background(), test.timeout)
-			err := d.waitAction(
+			ctx, cancel := context.WithTimeout(context.Background(), test.timeout)
+			defer cancel()
+			start := time.Now()
+			err := d.waitActionWithParams(
 				ctx,
 				logrus.New().WithField("test_enabled", true),
 				"volumeID",
 				42,
+				test.params,
 			)
+			elapsed := time.Since(start)
 			if err != test.wantErr {
 				t.Errorf("got error %q, want %q", err, test.wantErr)
 			}
+			if test.wantMinDuration > 0 && elapsed < test.wantMinDuration {
+				t.Errorf("elapsed %s, want at least %s (Retry-After should be honored)", elapsed, test.wantMinDuration)
+			}
 		})
+	}
+}
+
+func TestParseRetryAfter(t *testing.T) {
+	t.Parallel()
+
+	t.Run("missing header", func(t *testing.T) {
+		t.Parallel()
+		delay, ok := parseRetryAfter(&http.Response{Header: make(http.Header)})
+		if ok {
+			t.Fatalf("got ok=true with delay %s, want ok=false", delay)
+		}
+	})
+
+	t.Run("delta seconds", func(t *testing.T) {
+		t.Parallel()
+		header := make(http.Header)
+		header.Set("Retry-After", "7")
+		delay, ok := parseRetryAfter(&http.Response{Header: header})
+		if !ok {
+			t.Fatal("expected ok=true")
+		}
+		if delay != 7*time.Second {
+			t.Fatalf("got delay %s, want 7s", delay)
+		}
+	})
+
+	t.Run("http date", func(t *testing.T) {
+		t.Parallel()
+		header := make(http.Header)
+		header.Set("Retry-After", time.Now().UTC().Add(2*time.Second).Format(http.TimeFormat))
+		delay, ok := parseRetryAfter(&http.Response{Header: header})
+		if !ok {
+			t.Fatal("expected ok=true")
+		}
+		if delay <= 0 || delay > 3*time.Second {
+			t.Fatalf("got delay %s, want roughly 2s", delay)
+		}
+	})
+}
+
+func TestExponentialBackoffWithJitter(t *testing.T) {
+	t.Parallel()
+
+	base := 100 * time.Millisecond
+	max := 800 * time.Millisecond
+
+	for attempt := 0; attempt < 5; attempt++ {
+		delay := exponentialBackoffWithJitter(base, max, attempt)
+		uncapped := base * time.Duration(1<<attempt)
+		upper := uncapped
+		if upper > max {
+			upper = max
+		}
+		lower := upper / 2
+		if delay < lower || delay > upper {
+			t.Fatalf("attempt %d: delay %s outside [%s, %s]", attempt, delay, lower, upper)
+		}
+	}
+
+	capped := exponentialBackoffWithJitter(base, max, 20)
+	if capped < max/2 || capped > max {
+		t.Fatalf("capped delay %s outside [%s, %s]", capped, max/2, max)
+	}
+}
+
+func TestIsTooManyRequests(t *testing.T) {
+	t.Parallel()
+
+	if isTooManyRequests(errors.New("network")) {
+		t.Fatal("plain error should not be treated as 429")
+	}
+	if !isTooManyRequests(&godo.ErrorResponse{
+		Response: &http.Response{StatusCode: http.StatusTooManyRequests},
+	}) {
+		t.Fatal("expected 429 ErrorResponse to match")
+	}
+	if isTooManyRequests(&godo.ErrorResponse{
+		Response: &http.Response{StatusCode: http.StatusInternalServerError},
+	}) {
+		t.Fatal("500 should not be treated as 429")
 	}
 }
 

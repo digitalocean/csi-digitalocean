@@ -20,6 +20,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"math/rand"
 	"net/http"
 	"strconv"
 	"strings"
@@ -67,7 +69,35 @@ const (
 	// actionStatusErrored is the DigitalOcean action status for a failed
 	// action. godo exports completed and in-progress, but not errored.
 	actionStatusErrored = "errored"
+
+	// waitActionPollInterval is the default interval between successful action
+	// status polls. Kept deliberately higher than 1s to reduce API pressure
+	// during concurrent volume attach/detach storms.
+	waitActionPollInterval = 5 * time.Second
+
+	// waitActionBackoffBase is the initial backoff used when the API returns
+	// HTTP 429 and no Retry-After header is present.
+	waitActionBackoffBase = 5 * time.Second
+
+	// waitActionBackoffMax caps exponential backoff for HTTP 429 responses.
+	waitActionBackoffMax = 1 * time.Minute
 )
+
+// actionPollParams controls waitAction polling and 429 backoff. Tests pass
+// shorter intervals to keep unit tests fast.
+type actionPollParams struct {
+	interval    time.Duration
+	backoffBase time.Duration
+	backoffMax  time.Duration
+}
+
+func defaultActionPollParams() actionPollParams {
+	return actionPollParams{
+		interval:    waitActionPollInterval,
+		backoffBase: waitActionBackoffBase,
+		backoffMax:  waitActionBackoffMax,
+	}
+}
 
 var (
 	// DO currently only support a single node to be attached to a single node
@@ -1081,36 +1111,144 @@ func formatBytes(inputBytes int64) string {
 // waitAction waits until the given action for the volume has completed.
 // It returns errActionErrored as soon as the action status is errored,
 // instead of polling until the context times out.
+//
+// On HTTP 429 responses it honors Retry-After when present; otherwise it uses
+// capped exponential backoff with jitter so concurrent volume moves do not keep
+// hammering a throttled API at a fixed interval.
 func (d *Driver) waitAction(ctx context.Context, log *logrus.Entry, volumeID string, actionID int) error {
-	err := wait.PollUntil(1*time.Second, func() (done bool, err error) {
+	return d.waitActionWithParams(ctx, log, volumeID, actionID, defaultActionPollParams())
+}
+
+func (d *Driver) waitActionWithParams(ctx context.Context, log *logrus.Entry, volumeID string, actionID int, params actionPollParams) error {
+	if params.interval <= 0 {
+		params.interval = waitActionPollInterval
+	}
+	if params.backoffBase <= 0 {
+		params.backoffBase = waitActionBackoffBase
+	}
+	if params.backoffMax <= 0 {
+		params.backoffMax = waitActionBackoffMax
+	}
+
+	backoffAttempt := 0
+	for {
 		action, _, err := d.storageActions.Get(ctx, volumeID, actionID)
 		if err != nil {
-			ctxCanceled := ctx.Err() != nil
-			if !ctxCanceled {
-				log.WithError(err).Warn("getting action for volume")
-				return false, nil
+			if ctx.Err() != nil {
+				return fmt.Errorf("failed to get action %d for volume %s: %s", actionID, volumeID, err)
 			}
 
-			return false, fmt.Errorf("failed to get action %d for volume %s: %s", actionID, volumeID, err)
+			delay := params.interval
+			if isTooManyRequests(err) {
+				delay = throttleDelay(err, backoffAttempt, params.backoffBase, params.backoffMax)
+				backoffAttempt++
+				log.WithError(err).WithField("retry_in", delay).Warn("rate limited getting action for volume")
+			} else {
+				backoffAttempt = 0
+				log.WithError(err).Warn("getting action for volume")
+			}
+
+			if err := sleepContext(ctx, delay); err != nil {
+				return wait.ErrWaitTimeout
+			}
+			continue
 		}
+
+		backoffAttempt = 0
 		log = log.WithField("action_status", action.Status)
 
 		if action.Status == godo.ActionCompleted {
 			log.Info("action completed")
-			return true, nil
+			return nil
 		}
 
 		// TODO: move actionStatusErrored to godo.ActionErrored
 		if action.Status == actionStatusErrored {
 			log.Info("action errored")
-			return false, errActionErrored
+			return errActionErrored
 		}
 
 		log.Info("action is still pending")
-		return false, nil
-	}, ctx.Done())
+		if err := sleepContext(ctx, params.interval); err != nil {
+			return wait.ErrWaitTimeout
+		}
+	}
+}
 
-	return err
+// sleepContext sleeps for delay or until ctx is cancelled.
+func sleepContext(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// isTooManyRequests reports whether err is a DigitalOcean API HTTP 429.
+func isTooManyRequests(err error) bool {
+	var errResp *godo.ErrorResponse
+	return errors.As(err, &errResp) && errResp.Response != nil && errResp.Response.StatusCode == http.StatusTooManyRequests
+}
+
+// throttleDelay returns how long to wait after a rate-limited API call.
+// Prefer Retry-After when the API provides it; otherwise use capped
+// exponential backoff with jitter.
+func throttleDelay(err error, attempt int, base, max time.Duration) time.Duration {
+	var errResp *godo.ErrorResponse
+	if errors.As(err, &errResp) {
+		if delay, ok := parseRetryAfter(errResp.Response); ok {
+			return delay
+		}
+	}
+	return exponentialBackoffWithJitter(base, max, attempt)
+}
+
+// parseRetryAfter extracts a delay from an HTTP Retry-After header. It
+// supports both delta-seconds and HTTP-date forms. A non-positive parsed
+// delay is treated as zero so the caller retries promptly.
+func parseRetryAfter(resp *http.Response) (time.Duration, bool) {
+	if resp == nil {
+		return 0, false
+	}
+	ra := resp.Header.Get("Retry-After")
+	if ra == "" {
+		return 0, false
+	}
+	if seconds, err := strconv.ParseInt(ra, 10, 64); err == nil {
+		if seconds < 0 {
+			return 0, true
+		}
+		return time.Duration(seconds) * time.Second, true
+	}
+	if t, err := http.ParseTime(ra); err == nil {
+		delay := time.Until(t)
+		if delay < 0 {
+			return 0, true
+		}
+		return delay, true
+	}
+	return 0, false
+}
+
+// exponentialBackoffWithJitter returns base*2^attempt, capped at max, with
+// equal jitter in [delay/2, delay].
+func exponentialBackoffWithJitter(base, max time.Duration, attempt int) time.Duration {
+	if attempt < 0 {
+		attempt = 0
+	}
+	// Avoid float overflow for extreme attempt counts.
+	if attempt > 30 {
+		attempt = 30
+	}
+	delay := float64(base) * math.Pow(2, float64(attempt))
+	if delay > float64(max) {
+		delay = float64(max)
+	}
+	jittered := delay/2 + rand.Float64()*(delay/2)
+	return time.Duration(jittered)
 }
 
 // logWithAction returns a log with action-specific fields populated.
