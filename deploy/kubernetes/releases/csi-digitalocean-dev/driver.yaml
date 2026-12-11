@@ -108,7 +108,7 @@ spec:
         role: csi-do
     spec:
       priorityClassName: system-cluster-critical
-      serviceAccount: csi-do-controller-sa
+      serviceAccountName: csi-do-controller-sa
       containers:
         - name: csi-provisioner
           image: registry.k8s.io/sig-storage/csi-provisioner:v6.3.0
@@ -380,7 +380,7 @@ spec:
         role: csi-do
     spec:
       priorityClassName: system-node-critical
-      serviceAccount: csi-do-node-sa
+      serviceAccountName: csi-do-node-sa
       hostNetwork: true
       initContainers:
         # Delete automount udev rule running on all DO droplets. The rule mounts
