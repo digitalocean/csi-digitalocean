@@ -66,6 +66,7 @@ jobs:
             "${BRANCH}-latest"
             "${BRANCH}-runtime"
             "${BRANCH}-tools"
+            "${BRANCH}-tests-1.38"
             "${BRANCH}-tests-1.37"
             "${BRANCH}-tests-1.36"
             "${BRANCH}-tests-1.35"

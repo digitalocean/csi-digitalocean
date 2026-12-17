@@ -13,12 +13,22 @@
 # limitations under the License.
 
 ### base build containers
-FROM golang:1.27 AS builder
+FROM golang:1.27.5 AS builder
 
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends rsync
 RUN mkdir -p /go/src/k8s.io
 WORKDIR /go/src/k8s.io
+
+### Kubernetes 1.38
+FROM builder AS tests-1.38
+ARG KUBE_VERSION_1_38=1.38.0
+ARG KUBE_VERSION_1_38_E2E_BIN_SHA256_CHECKSUM=62f147458cbeb3ad914bc896f52d21aa6973bd94108d029e97266595cf021127
+
+RUN curl --fail --location https://dl.k8s.io/v${KUBE_VERSION_1_38}/kubernetes-test-linux-amd64.tar.gz | tar xvzf - --strip-components 3 kubernetes/test/bin/e2e.test kubernetes/test/bin/ginkgo
+RUN echo "${KUBE_VERSION_1_38_E2E_BIN_SHA256_CHECKSUM}" e2e.test | sha256sum --check
+RUN cp e2e.test /e2e.1.38.test
+RUN cp ginkgo /ginkgo-1.38
 
 ### Kubernetes 1.37
 FROM builder AS tests-1.37
@@ -50,17 +60,7 @@ RUN echo "${KUBE_VERSION_1_35_E2E_BIN_SHA256_CHECKSUM}" e2e.test | sha256sum --c
 RUN cp e2e.test /e2e.1.35.test
 RUN cp ginkgo /ginkgo-1.35
 
-### Kubernetes 1.34
-FROM builder AS tests-1.34
-ARG KUBE_VERSION_1_34=1.34.1
-ARG KUBE_VERSION_1_34_E2E_BIN_SHA256_CHECKSUM=4e2a8709a91f0476d7bfc3279867fe00380949ef6254066dcd8479f63b961277
-
-RUN curl --fail --location https://dl.k8s.io/v${KUBE_VERSION_1_34}/kubernetes-test-linux-amd64.tar.gz | tar xvzf - --strip-components 3 kubernetes/test/bin/e2e.test kubernetes/test/bin/ginkgo
-RUN echo "${KUBE_VERSION_1_34_E2E_BIN_SHA256_CHECKSUM}" e2e.test | sha256sum --check
-RUN cp e2e.test /e2e.1.34.test
-RUN cp ginkgo /ginkgo-1.34
-
-FROM golang:1.27 AS tools
+FROM golang:1.27.5 AS tools
 # See comment at the bottom on why we need tini.
 ARG TINI_VERSION=0.19.0
 # doctl is needed to support clusters that had their kubeconfig fetched via the
@@ -82,14 +82,14 @@ FROM bitnami/minideb:bookworm AS runtime
 # Certificates needed to trust the CA for any HTTPS connections to the DO API.
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends ca-certificates
+COPY --from=tests-1.38 /e2e.1.38.test /
+COPY --from=tests-1.38 /ginkgo-1.38 /usr/local/bin
 COPY --from=tests-1.37 /e2e.1.37.test /
 COPY --from=tests-1.37 /ginkgo-1.37 /usr/local/bin
 COPY --from=tests-1.36 /e2e.1.36.test /
 COPY --from=tests-1.36 /ginkgo-1.36 /usr/local/bin
 COPY --from=tests-1.35 /e2e.1.35.test /
 COPY --from=tests-1.35 /ginkgo-1.35 /usr/local/bin
-COPY --from=tests-1.34 /e2e.1.34.test /
-COPY --from=tests-1.34 /ginkgo-1.34 /usr/local/bin
 COPY --from=tools /tini /sbin/
 COPY --from=tools /doctl /usr/local/bin/
 COPY --from=tools /kubectl /usr/local/bin/

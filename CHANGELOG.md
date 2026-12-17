@@ -1,5 +1,14 @@
 ## unreleased
 
+* Update Kubernetes dependencies to v0.38.0 / e2e tests to Kubernetes 1.38.0
+  and drop Kubernetes 1.34 e2e tests
+
+* Update Go to 1.27.5
+
+* Update CSI sidecars: external-provisioner v6.4.1, external-attacher v4.13.1,
+  external-resizer v2.3.1, external-snapshotter and snapshot-controller v8.7.1,
+  node-driver-registrar v2.18.1
+
 ## v4.22.0 - 2026.11.16
 
 * Attach volumes directly in `ControllerPublishVolume` instead of branching on

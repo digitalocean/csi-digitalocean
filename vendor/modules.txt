@@ -71,7 +71,7 @@ github.com/docker/go-units
 # github.com/felixge/httpsnoop v1.0.4
 ## explicit; go 1.13
 github.com/felixge/httpsnoop
-# github.com/go-logr/logr v1.4.3
+# github.com/go-logr/logr v1.4.4
 ## explicit; go 1.18
 github.com/go-logr/logr
 github.com/go-logr/logr/funcr
@@ -154,7 +154,7 @@ github.com/onsi/ginkgo/v2/internal/reporters
 github.com/onsi/ginkgo/v2/internal/testingtproxy
 github.com/onsi/ginkgo/v2/reporters
 github.com/onsi/ginkgo/v2/types
-# github.com/onsi/gomega v1.42.1
+# github.com/onsi/gomega v1.44.0
 ## explicit; go 1.25.0
 github.com/onsi/gomega
 github.com/onsi/gomega/format
@@ -222,14 +222,14 @@ go.opentelemetry.io/otel/trace/noop
 # go.uber.org/mock v0.6.0
 ## explicit; go 1.23.0
 go.uber.org/mock/gomock
-# go.yaml.in/yaml/v3 v3.0.4
+# go.yaml.in/yaml/v3 v3.0.6
 ## explicit; go 1.16
 go.yaml.in/yaml/v3
-# golang.org/x/mod v0.37.0
-## explicit; go 1.25.0
+# golang.org/x/mod v0.42.0
+## explicit; go 1.26.0
 golang.org/x/mod/semver
-# golang.org/x/net v0.57.0
-## explicit; go 1.25.0
+# golang.org/x/net v0.63.0
+## explicit; go 1.26.0
 golang.org/x/net/html
 golang.org/x/net/html/atom
 golang.org/x/net/html/charset
@@ -245,15 +245,15 @@ golang.org/x/net/trace
 ## explicit; go 1.25.0
 golang.org/x/oauth2
 golang.org/x/oauth2/internal
-# golang.org/x/sync v0.22.0
-## explicit; go 1.25.0
+# golang.org/x/sync v0.25.0
+## explicit; go 1.26.0
 golang.org/x/sync/errgroup
-# golang.org/x/sys v0.47.0
-## explicit; go 1.25.0
+# golang.org/x/sys v0.50.0
+## explicit; go 1.26.0
 golang.org/x/sys/unix
 golang.org/x/sys/windows
-# golang.org/x/text v0.40.0
-## explicit; go 1.25.0
+# golang.org/x/text v0.44.0
+## explicit; go 1.26.0
 golang.org/x/text/encoding
 golang.org/x/text/encoding/charmap
 golang.org/x/text/encoding/htmlindex
@@ -274,29 +274,27 @@ golang.org/x/text/secure/bidirule
 golang.org/x/text/transform
 golang.org/x/text/unicode/bidi
 golang.org/x/text/unicode/norm
-# golang.org/x/time v0.15.0
-## explicit; go 1.25.0
+# golang.org/x/time v0.16.0
+## explicit; go 1.26.0
 golang.org/x/time/rate
-# golang.org/x/tools v0.47.0
-## explicit; go 1.25.0
+# golang.org/x/tools v0.52.0
+## explicit; go 1.26.0
 golang.org/x/tools/cover
 golang.org/x/tools/go/ast/edge
 golang.org/x/tools/go/ast/inspector
 golang.org/x/tools/go/gcexportdata
 golang.org/x/tools/go/packages
 golang.org/x/tools/go/types/objectpath
-golang.org/x/tools/go/types/typeutil
-golang.org/x/tools/internal/aliases
 golang.org/x/tools/internal/event
 golang.org/x/tools/internal/event/core
 golang.org/x/tools/internal/event/keys
 golang.org/x/tools/internal/event/label
 golang.org/x/tools/internal/gcimporter
 golang.org/x/tools/internal/gocommand
+golang.org/x/tools/internal/moremaps
 golang.org/x/tools/internal/packagesinternal
 golang.org/x/tools/internal/pkgbits
 golang.org/x/tools/internal/stdlib
-golang.org/x/tools/internal/typeparams
 golang.org/x/tools/internal/typesinternal
 golang.org/x/tools/internal/versions
 # google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa
@@ -419,8 +417,8 @@ gotest.tools/v3/internal/assert
 gotest.tools/v3/internal/difflib
 gotest.tools/v3/internal/format
 gotest.tools/v3/internal/source
-# k8s.io/apimachinery v0.34.1 => k8s.io/apimachinery v0.37.2
-## explicit; go 1.26.0
+# k8s.io/apimachinery v0.34.1 => k8s.io/apimachinery v0.38.0
+## explicit; go 1.27.0
 k8s.io/apimachinery/pkg/util/errors
 k8s.io/apimachinery/pkg/util/rand
 k8s.io/apimachinery/pkg/util/runtime
@@ -437,7 +435,7 @@ k8s.io/klog/v2/internal/severity
 k8s.io/klog/v2/internal/sloghandler
 k8s.io/klog/v2/internal/verbosity
 k8s.io/klog/v2/textlogger
-# k8s.io/mount-utils v0.34.1 => k8s.io/mount-utils v0.37.2
+# k8s.io/mount-utils v0.34.1 => k8s.io/mount-utils v0.38.0
 ## explicit; go 1.26.0
 k8s.io/mount-utils
 # k8s.io/utils v0.0.0-20260626114624-be93311217bd
@@ -447,34 +445,36 @@ k8s.io/utils/exec
 k8s.io/utils/io
 k8s.io/utils/keymutex
 # google.golang.org/genproto => google.golang.org/genproto v0.0.0-20241209162323-e6fa225c2576
-# k8s.io/api => k8s.io/api v0.37.2
-# k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.37.2
-# k8s.io/apimachinery => k8s.io/apimachinery v0.37.2
-# k8s.io/apiserver => k8s.io/apiserver v0.37.2
-# k8s.io/cli-runtime => k8s.io/cli-runtime v0.37.2
-# k8s.io/client-go => k8s.io/client-go v0.37.2
-# k8s.io/cloud-provider => k8s.io/cloud-provider v0.37.2
-# k8s.io/cluster-bootstrap => k8s.io/cluster-bootstrap v0.37.2
-# k8s.io/code-generator => k8s.io/code-generator v0.37.2
-# k8s.io/component-base => k8s.io/component-base v0.37.2
-# k8s.io/component-helpers => k8s.io/component-helpers v0.37.2
-# k8s.io/controller-manager => k8s.io/controller-manager v0.37.2
-# k8s.io/cri-api => k8s.io/cri-api v0.37.2
-# k8s.io/csi-translation-lib => k8s.io/csi-translation-lib v0.37.2
-# k8s.io/kube-aggregator => k8s.io/kube-aggregator v0.37.2
-# k8s.io/kube-controller-manager => k8s.io/kube-controller-manager v0.37.2
-# k8s.io/kube-proxy => k8s.io/kube-proxy v0.37.2
-# k8s.io/kube-scheduler => k8s.io/kube-scheduler v0.37.2
-# k8s.io/kubectl => k8s.io/kubectl v0.37.2
-# k8s.io/kubelet => k8s.io/kubelet v0.37.2
-# k8s.io/metrics => k8s.io/metrics v0.37.2
-# k8s.io/mount-utils => k8s.io/mount-utils v0.37.2
-# k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.37.2
-# k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.37.2
-# k8s.io/dynamic-resource-allocation => k8s.io/dynamic-resource-allocation v0.37.2
-# k8s.io/kms => k8s.io/kms v0.37.2
-# k8s.io/endpointslice => k8s.io/endpointslice v0.37.2
-# k8s.io/cri-client => k8s.io/cri-client v0.37.2
-# k8s.io/externaljwt => k8s.io/externaljwt v0.37.2
-# k8s.io/cri-streaming => k8s.io/cri-streaming v0.37.2
-# k8s.io/streaming => k8s.io/streaming v0.37.2
+# k8s.io/api => k8s.io/api v0.38.0
+# k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.38.0
+# k8s.io/apimachinery => k8s.io/apimachinery v0.38.0
+# k8s.io/apiserver => k8s.io/apiserver v0.38.0
+# k8s.io/cli-runtime => k8s.io/cli-runtime v0.38.0
+# k8s.io/client-go => k8s.io/client-go v0.38.0
+# k8s.io/cloud-provider => k8s.io/cloud-provider v0.38.0
+# k8s.io/cluster-bootstrap => k8s.io/cluster-bootstrap v0.38.0
+# k8s.io/code-generator => k8s.io/code-generator v0.38.0
+# k8s.io/component-base => k8s.io/component-base v0.38.0
+# k8s.io/component-helpers => k8s.io/component-helpers v0.38.0
+# k8s.io/controller-manager => k8s.io/controller-manager v0.38.0
+# k8s.io/cri-api => k8s.io/cri-api v0.38.0
+# k8s.io/csi-translation-lib => k8s.io/csi-translation-lib v0.38.0
+# k8s.io/kube-aggregator => k8s.io/kube-aggregator v0.38.0
+# k8s.io/kube-controller-manager => k8s.io/kube-controller-manager v0.38.0
+# k8s.io/kube-proxy => k8s.io/kube-proxy v0.38.0
+# k8s.io/kube-scheduler => k8s.io/kube-scheduler v0.38.0
+# k8s.io/kubectl => k8s.io/kubectl v0.38.0
+# k8s.io/kubelet => k8s.io/kubelet v0.38.0
+# k8s.io/metrics => k8s.io/metrics v0.38.0
+# k8s.io/mount-utils => k8s.io/mount-utils v0.38.0
+# k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.38.0
+# k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.38.0
+# k8s.io/dynamic-resource-allocation => k8s.io/dynamic-resource-allocation v0.38.0
+# k8s.io/kms => k8s.io/kms v0.38.0
+# k8s.io/endpointslice => k8s.io/endpointslice v0.38.0
+# k8s.io/cri-client => k8s.io/cri-client v0.38.0
+# k8s.io/externaljwt => k8s.io/externaljwt v0.38.0
+# k8s.io/cri-streaming => k8s.io/cri-streaming v0.38.0
+# k8s.io/streaming => k8s.io/streaming v0.38.0
+# k8s.io/apiextensions-api => k8s.io/apiextensions-api v0.38.0
+# k8s.io/ktesting => k8s.io/ktesting v0.38.0

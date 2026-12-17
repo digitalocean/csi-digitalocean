@@ -56,7 +56,7 @@ var (
 	errTokenMissing = errors.New("token must be specified in DIGITALOCEAN_ACCESS_TOKEN environment variable")
 
 	// De-facto global variables that require initialization at runtime.
-	supportedKubernetesVersions     = []string{"1.37", "1.36", "1.35", "1.34"}
+	supportedKubernetesVersions     = []string{"1.38", "1.37", "1.36", "1.35"}
 	sourceFileDir                   string
 	testdriverDirectoryAbsolutePath string
 	deployScriptPath                string
